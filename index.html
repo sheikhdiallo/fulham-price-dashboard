@@ -9,36 +9,38 @@
 @media (prefers-color-scheme:dark){:root{--bg:#191919;--card:#232323;--text:#eee;--muted:#9a9a96;--border:rgba(255,255,255,.1);--border-strong:rgba(255,255,255,.35);--neutral:rgba(255,255,255,.06);--sel:rgba(255,255,255,.12)}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:760px;margin:0 auto;padding:2rem 1rem 3rem}
+main{max-width:1040px;margin:0 auto;padding:2rem 1rem 3rem}
 h1{font-size:22px;font-weight:500;margin:0 0 4px}
 .sub{color:var(--muted);font-size:14px;margin:0 0 1.5rem}
 .lab{font-size:13px;color:var(--muted);margin:0 0 6px}
 button{font:inherit;font-size:13px;padding:6px 10px;border:.5px solid var(--border-strong);border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
 button.on{background:var(--sel)}
 .btns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
-.stat{background:var(--neutral);border-radius:8px;padding:12px}
-.stat b{display:block;font-size:22px;font-weight:500}
-.stat span{font-size:13px;color:var(--muted)}
-.row{display:grid;grid-template-columns:64px minmax(0,1fr) 72px 52px;gap:10px;align-items:center;padding:9px 12px;border:.5px solid var(--border);border-radius:8px;margin-bottom:6px;cursor:pointer;background:var(--card)}
-.row:hover{border-color:var(--border-strong)}
-.row.sel{border:1px solid var(--border-strong)}
-.row small{font-size:13px;color:var(--muted)}
-.tag{font-size:12px;padding:3px 8px;border-radius:8px;text-align:center;font-weight:500}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start;margin-top:8px}
+@media (max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}.receipt{position:static!important}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.fc{border:.5px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--card);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.fc:hover{border-color:var(--border-strong)}
+.fc.sel{border:1.5px solid var(--border-strong);padding:9px 11px}
+.fc .o{font-size:14px;font-weight:500;margin:6px 0 0}
+.fc .d{font-size:12px;color:var(--muted)}
+.fc .p{font-size:20px;font-weight:500;margin-top:6px}
+.tag{font-size:11px;padding:2px 7px;border-radius:6px;font-weight:500}
 .r{background:#FCEBEB;color:#791F1F}.a{background:#FAEEDA;color:#633806}.g{background:#EAF3DE;color:#27500A}
-.card{background:var(--card);border:.5px solid var(--border);border-radius:12px;padding:1rem 1.25rem;margin-top:12px}
-.line{display:flex;justify-content:space-between;font-size:14px;padding:4px 0}
+.receipt{position:sticky;top:1rem;background:var(--card);border:.5px solid var(--border);border-radius:12px;padding:1rem 1.25rem}
+.line{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:4px 0}
 .line span:first-child{color:var(--muted)}
-.total{font-weight:500;font-size:15px;border-top:.5px solid var(--border);margin-top:6px;padding-top:8px}
+.total{font-weight:500;font-size:16px;border-top:.5px dashed var(--border-strong);margin-top:8px;padding-top:10px}
+.total span:first-child{color:var(--text)}
 .bar{height:8px;border-radius:4px;background:var(--neutral);overflow:hidden}
 .note{font-size:12px;color:var(--muted);margin-top:1.5rem}
-.chart{position:relative;height:220px;margin-bottom:16px}
+.empty{color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
 <main>
 <h1>Price justification dashboard</h1>
-<p class="sub">Concept for a university project: Fulham home fixtures, tagged red, amber or green, with an explanation for every price.</p>
+<p class="sub">Concept for a university project: Fulham home fixtures, tagged red, amber or green. Pick a match to see exactly why it costs what it does.</p>
 
 <p class="lab">Stand</p>
 <div class="btns" id="stands"></div>
@@ -50,21 +52,16 @@ button.on{background:var(--sel)}
   <button data-f="g">Green · standard</button>
 </div>
 
-<div class="stats">
-  <div class="stat"><span>Red avg</span><b id="avgr">-</b></div>
-  <div class="stat"><span>Amber avg</span><b id="avga">-</b></div>
-  <div class="stat"><span>Green avg</span><b id="avgg">-</b></div>
+<div class="layout">
+  <div class="grid" id="grid"></div>
+  <aside class="receipt" id="receipt" aria-live="polite"></aside>
 </div>
-<div class="chart"><canvas id="bar"></canvas></div>
-<div id="list"></div>
-<div id="detail" class="card"></div>
 
 <p class="note" id="source"></p>
 <p class="note">Unofficial student concept, not affiliated with or endorsed by Fulham FC. Ticket prices, demand figures and stand multipliers are illustrative, not real Fulham prices. Fixture data: football-data.org.</p>
 </main>
 
 <script src="data/fixtures.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 // ---- Pricing rules: edit these to change tiers and prices ----
 const BASE = 35;   // base ticket price (£)
@@ -90,11 +87,15 @@ const RULES = {
   "Crystal Palace": ["a", "London derby", [["London derby", 6]], 72]
 };
 const CUP_KO = ["QUARTER_FINALS", "SEMI_FINALS"];
+// Friendlier display names for some API short names
+const NAMES = {"Brighton Hove": "Brighton", "Nottingham": "Nottingham Forest"};
 // ----------------------------------------------------------------
 
 const LBL = {r: "Red", a: "Amber", g: "Green"}, COL = {r: "#E24B4A", a: "#BA7517", g: "#639922"};
 const gbp = n => "£" + Math.round(n);
-const fmt = d => d.toLocaleString("en-GB", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London"});
+const signed = v => (v < 0 ? "−£" : "+£") + Math.abs(Math.round(v));
+const fmtDay = d => d.toLocaleDateString("en-GB", {weekday: "short", day: "numeric", month: "short", timeZone: "Europe/London"});
+const fmtTime = d => d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit", timeZone: "Europe/London"});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
 const data = window.FIXTURES || {matches: []};
@@ -104,16 +105,16 @@ const F = data.matches.filter(m => m.home).map(m => {
   const adds = r[2].slice();
   let tier = r[0], why = r[1];
   if (m.stage && CUP_KO.includes(m.stage)) { tier = "r"; why = "Cup knockout"; adds.push(["Cup knockout", 8]); }
-  if (r[3] >= 85) adds.push(["High demand", r[3] >= 92 ? 6 : 3]);
+  if (r[3] >= 85) adds.push([r[3] >= 92 ? "Very high demand" : "High demand", r[3] >= 92 ? 6 : 3]);
   const day = d.toLocaleDateString("en-GB", {weekday: "short", timeZone: "Europe/London"});
   if (["Mon", "Tue", "Wed", "Thu"].includes(day)) adds.push(["Midweek kick-off", -3]);
   if (d.getUTCMonth() === 11 && d.getUTCDate() === 26) adds.push(["Boxing Day", 4]);
-  return {d, o: m.opponent, c: tier, why, dem: r[3], adds};
+  return {d, o: NAMES[m.opponent] || m.opponent, c: tier, why, dem: r[3], adds};
 });
 
-let filt = "all", sel = 0, st = 1, chart;
+let filt = "all", sel = 0, st = 1;
 const raw = f => BASE + f.adds.reduce((s, x) => s + x[1], 0);
-const price = f => Math.min(CAP, Math.round(raw(f) * STANDS[st][1]));
+const price = (f, s = st) => Math.min(CAP, Math.round(raw(f) * STANDS[s][1]));
 
 const SB = document.getElementById("stands");
 STANDS.forEach((s, i) => {
@@ -124,58 +125,53 @@ STANDS.forEach((s, i) => {
   SB.appendChild(b);
 });
 
-function drawChart() {
-  if (!window.Chart) return;
-  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-  Chart.defaults.color = dark ? "rgba(255,255,255,.6)" : "rgba(0,0,0,.6)";
-  Chart.defaults.font.size = 11;
-  const cd = {labels: F.map(f => f.o.startsWith("Man ") ? f.o : f.o.split(" ")[0]), datasets: [
-    {data: F.map(price), backgroundColor: F.map(f => filt !== "all" && f.c !== filt ? "rgba(136,135,128,.25)" : COL[f.c]), borderRadius: 4},
-    {type: "line", data: F.map(() => CAP), borderColor: "#888780", borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0}
-  ]};
-  if (chart) { chart.data = cd; chart.update("none"); return; }
-  chart = new Chart(document.getElementById("bar"), {type: "bar", data: cd, options: {
-    maintainAspectRatio: false,
-    onClick: (e, els) => { if (els.length) { sel = els[0].index; render(); } },
-    plugins: {legend: {display: false}, tooltip: {callbacks: {title: c => F[c[0].dataIndex].o, label: c => "£" + Math.round(c.raw)}}},
-    scales: {x: {grid: {display: false}, ticks: {autoSkip: false, maxRotation: 45}},
-             y: {beginAtZero: true, max: 100, grid: {color: dark ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.06)"}, ticks: {callback: v => "£" + v}}}
-  }});
+function renderCards() {
+  const G = document.getElementById("grid");
+  G.innerHTML = "";
+  F.forEach((f, i) => {
+    if (filt !== "all" && f.c !== filt) return;
+    const b = document.createElement("button");
+    b.className = "fc" + (i === sel ? " sel" : "");
+    b.setAttribute("aria-pressed", i === sel);
+    b.innerHTML = `<span class="tag ${f.c}">${LBL[f.c]}</span><div class="o">v ${esc(f.o)}</div><div class="d">${fmtDay(f.d)} · ${fmtTime(f.d)}</div><div class="p">${gbp(price(f))}</div>`;
+    b.onclick = () => { sel = i; render(); if (innerWidth <= 760) document.getElementById("receipt").scrollIntoView({block: "start"}); };
+    G.appendChild(b);
+  });
+}
+
+function renderReceipt() {
+  const f = F[sel], p = price(f), r0 = raw(f), stand = STANDS[st];
+  const greens = F.filter(x => x.c === "g");
+  const std = greens.length ? greens.reduce((s, x) => s + price(x), 0) / greens.length : null;
+  const line = (k, v) => `<div class="line"><span>${esc(k)}</span><span>${v}</span></div>`;
+  let h = line("Base price", gbp(BASE));
+  f.adds.forEach(([k, v]) => h += line(k === "Very high demand" || k === "High demand" ? `${k} (${f.dem}% sold)` : k, signed(v)));
+  const sp = Math.round(r0 * stand[1]);
+  h += line(`${stand[0]} (×${stand[1]})`, signed(sp - r0));
+  if (sp > CAP) h += line("Fair-price cap applied", signed(CAP - sp));
+  let why;
+  if (f.c === "g") why = "A standard league game, so no tier premium.";
+  else {
+    const diff = std === null ? 0 : Math.round(p - std);
+    why = `${gbp(Math.abs(diff))} ${diff >= 0 ? "above" : "below"} a standard game in this stand (${esc(f.why)}` + (f.dem >= 85 ? `, ${f.dem}% of seats sold).` : ").");
+  }
+  document.getElementById("receipt").innerHTML =
+    `<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:13px;color:var(--muted)">${fmtDay(f.d)} · ${fmtTime(f.d)}</span><span class="tag ${f.c}">${LBL[f.c]}</span></div>` +
+    `<div style="font-size:18px;font-weight:500;margin:4px 0 2px">Fulham v ${esc(f.o)}</div>` +
+    `<div style="font-size:13px;color:var(--muted);margin-bottom:10px">${stand[0]} · ${esc(f.why)}</div>` + h +
+    `<div class="line total"><span>You pay</span><span>${gbp(p)}</span></div>` +
+    `<div style="font-size:13px;color:var(--muted);margin:12px 0 4px">${p >= CAP ? "At the" : gbp(CAP - p) + " under the"} ${gbp(CAP)} fair-price cap</div>` +
+    `<div class="bar"><div style="height:100%;width:${Math.round(p / CAP * 100)}%;background:${COL[f.c]}"></div></div>` +
+    `<p style="font-size:13px;color:var(--muted);margin:10px 0 0">${why} ${esc(stand[2])}.</p>`;
 }
 
 function render() {
   if (!F.length) {
-    document.getElementById("detail").textContent = "No fixtures loaded. Run  python fetch_fixtures.py  to fetch them.";
+    document.getElementById("receipt").innerHTML = '<p class="empty">No fixtures loaded. Run <code>python fetch_fixtures.py</code> to fetch them.</p>';
     return;
   }
-  ["r", "a", "g"].forEach(k => {
-    const xs = F.filter(f => f.c === k);
-    document.getElementById("avg" + k).textContent = xs.length ? gbp(xs.reduce((s, f) => s + price(f), 0) / xs.length) : "-";
-  });
-  drawChart();
-  const L = document.getElementById("list");
-  L.innerHTML = "";
-  F.forEach((f, i) => {
-    if (filt !== "all" && f.c !== filt) return;
-    const el = document.createElement("div");
-    el.className = "row" + (i === sel ? " sel" : "");
-    el.innerHTML = `<span class="tag ${f.c}">${LBL[f.c]}</span><span><b style="font-weight:500">Fulham v ${esc(f.o)}</b><br><small>${fmt(f.d)} · ${esc(f.why)}</small></span><small>${f.dem}% sold</small><b style="font-weight:500;text-align:right">${gbp(price(f))}</b>`;
-    el.onclick = () => { sel = i; render(); };
-    L.appendChild(el);
-  });
-  const f = F[sel], p = price(f), r0 = raw(f), stand = STANDS[st];
-  const avg = F.reduce((s, x) => s + price(x), 0) / F.length, diff = Math.round(p - avg);
-  const line = (k, v) => `<div class="line"><span>${esc(k)}</span><span>${v}</span></div>`;
-  let h = line("Base price", gbp(BASE));
-  f.adds.forEach(([k, v]) => h += line(k, (v < 0 ? "−£" : "+£") + Math.abs(v)));
-  const sp = Math.round(r0 * stand[1]), adj = sp - r0;
-  h += line(`${stand[0]} (×${stand[1]})`, (adj < 0 ? "−£" : "+£") + Math.abs(adj));
-  if (sp > CAP) h += line("Fair-price cap applied", "−£" + (sp - CAP));
-  document.getElementById("detail").innerHTML =
-    `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><b style="font-weight:500;font-size:16px">Fulham v ${esc(f.o)}</b><span class="tag ${f.c}">${LBL[f.c]}</span></div>${h}` +
-    `<div class="line total"><span>Your price</span><span>${gbp(p)}</span></div>` +
-    `<p class="lab" style="margin:12px 0 4px">Price vs fair-price cap (${gbp(CAP)})</p><div class="bar"><div style="height:100%;width:${Math.round(p / CAP * 100)}%;background:${COL[f.c]}"></div></div>` +
-    `<p style="font-size:13px;color:var(--muted);margin:10px 0 0">${gbp(Math.abs(diff))} ${diff >= 0 ? "above" : "below"} the season average in the ${stand[0]}: ${esc(f.why.toLowerCase())}, ${f.dem}% of seats sold. ${stand[2]}.</p>`;
+  renderCards();
+  renderReceipt();
 }
 
 document.querySelectorAll("#chips button").forEach(b => b.onclick = () => {
